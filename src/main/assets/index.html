@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All In One</title>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/pdf.min.js"></script><script src="lib/pdf.worker.min.js"></script>
+<script src="lib/qrcode.min.js"></script>
+<script src="lib/jsQR.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f3efe4;--card:#fff;--ink:#1d2b24;--a:#1f6b4a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121a16;--card:#1d2923;--ink:#eef3ee;--a:#7fd1a8;--on:#0d2118}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:520px;margin:auto;padding:16px}
+#g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,input,select,.c{font:inherit;box-sizing:border-box;border:1px solid #8886;border-radius:8px;padding:10px;background:var(--card);color:var(--ink)}
+input,select,.c{display:block;width:100%;margin:6px 0}
+.p{background:var(--a);color:var(--on)}
+a{color:var(--a)}img,canvas{max-width:100%}
+#sp{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;animation:in 1.75s}#sp button{font-size:32px;width:72px;height:72px;border-radius:50%;visibility:hidden;animation:show 0s 1.75s forwards}@keyframes in{from{opacity:0}}@keyframes show{to{visibility:visible}}big{font-size:30px}</style></head><body><div id="sp"><svg width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#1f6b4a"/><path fill="#fff" d="M28 28h23v23H28zM57 28h23v23H57zM28 57h23v23H28zM57 57h23v23H57z"/></svg><h1>All In One</h1><button class="p" aria-label="अंदर जाएँ" onclick="this.parentNode.remove()">➜</button></div><main><h2 id="h"></h2><div id="v"></div></main>
+<script>
+const JOBS='__JOBS__',B={};
+const ICON=Object.fromEntries('फोटो/साइन साइज़|🖼️,पासपोर्ट फोटो|🪪,डॉक्यूमेंट स्कैन|📷,PDF जोड़ें/छोटा|📕,बायोडाटा|👤,रोज़ खर्च|💸,उधार खाता|📒,EMI और GST|🧮,बिल बाँटें|🧾,रिमाइंडर|⏰,नोट्स|📝,QR कोड|🔳,यूनिट बदलें|📏,उम्र गिनें|🎂,सरकारी फॉर्म|🏛️'.split(',').map(x=>x.split('|')));
+async function jobs(){const draw=a=>{let d;if($('j'))$('j').innerHTML=a.slice(0,500).map(x=>(x.date!=d?`<h4>📅 ${esc(d=x.date)}</h4>`:'')+`<a class="c" href="${esc(x.link)}">📄 ${esc(x.title)}</a>`).join('')||'<p>अभी सूची खाली है</p>'};draw(get('jobs',[]));try{const a=await(await fetch(JOBS+'?t='+Date.now())).json();put('jobs',a);draw(a)}catch{}}
+document.addEventListener('click',e=>{const a=e.target.closest('a[download]');if(!a||!window.App)return;e.preventDefault();const b=B[a.getAttribute('href')],f=new FileReader();f.onload=()=>App.save(a.download,b.type,f.result.split(',')[1]);f.readAsDataURL(b)});
+const $=i=>document.getElementById(i),val=i=>$(i).value.trim(),num=i=>parseFloat($(i).value)||0;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('सेव नहीं हो पाया')}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const inp=(i,l,t='text',x='')=>`<label>${l}<input id="${i}" type="${t}" ${x}></label>`;
+const sel=(i,a)=>`<select id="${i}">${a.map(o=>`<option>${o}</option>`).join('')}</select>`;
+const btn=(i,t)=>`<button class="p" id="${i}">${t}</button> `;
+const file=(acc,x='')=>inp('f','फ़ाइल चुनें','file',`accept="${acc}" ${x}`);
+const show=(h)=>$('o').innerHTML=h;
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);return[c,x]};
+const jpg=(c,q=.92)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+const bitmap=()=>{if(!$('f').files[0]){alert('पहले फोटो चुनें');throw 0}return createImageBitmap($('f').files[0])};
+function fit(b,w,h,whole){const[c,x]=canvas(w,h),s=(whole?Math.min:Math.max)(w/b.width,h/b.height);x.drawImage(b,(w-b.width*s)/2,(h-b.height*s)/2,b.width*s,b.height*s);return c}
+function link(blob,name){const u=URL.createObjectURL(blob);B[u]=blob;return `<p>${Math.ceil(blob.size/1024)} KB</p>${blob.type=='image/jpeg'?`<img src="${u}">`:''}<a class="c" href="${u}" download="${name}">डाउनलोड करें</a>`}
+const pdfBlob=async d=>new Blob([await d.save()],{type:'application/pdf'});
+async function imgPdf(c,w=595,h=842){const d=await PDFLib.PDFDocument.create(),j=await d.embedJpg(await(await jpg(c)).arrayBuffer());d.addPage([w,h]).drawImage(j,{x:0,y:0,width:w,height:h});return pdfBlob(d)}
+function list(key,fields,total=()=>''){$('v').innerHTML=fields.map(f=>inp(...f)).join('')+btn('add','जोड़ें')+'<div id="o"></div>';
+const draw=()=>{const a=get(key,[]);show(total(a)+a.map((r,i)=>`<div class="c">${fields.map(f=>esc(r[f[0]])).join(' | ')} <button data-i="${i}">हटाएँ</button></div>`).join(''));
+$('o').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{a.splice(b.dataset.i,1);put(key,a);draw()})};
+$('add').onclick=()=>{if(!val(fields[0][0]))return;const r={};fields.forEach(f=>{r[f[0]]=val(f[0]);$(f[0]).value=''});put(key,[...get(key,[]),r]);draw()};draw()}
+const ME={nm:'नाम',fa:'पिता का नाम',mo:'माता का नाम',db:'जन्म तारीख',ad:'पता',ph:'मोबाइल',ed:'पढ़ाई और अंक',sk:'अनुभव / हुनर'};
+const F=[['SSC MTS, GD कांस्टेबल',10,'https://ssc.gov.in'],['SSC CHSL',12,'https://ssc.gov.in'],['SSC CGL',15,'https://ssc.gov.in'],
+['रेलवे Group D',10,'https://www.rrbapply.gov.in'],['रेलवे NTPC',12,'https://www.rrbapply.gov.in'],['डाक विभाग GDS',10,'https://indiapostgdsonline.gov.in'],
+['आर्मी अग्निवीर',10,'https://joinindianarmy.nic.in'],['नेवी',10,'https://www.joinindiannavy.gov.in'],['UPSSSC PET',10,'https://upsssc.gov.in'],
+['UP पुलिस कांस्टेबल',12,'https://uppbpb.gov.in'],['UPSC NDA',12,'https://upsconline.nic.in'],['UPSC सिविल सर्विस',15,'https://upsconline.nic.in'],
+['UPPSC PCS',15,'https://uppsc.up.nic.in'],['बैंक PO / क्लर्क (IBPS)',15,'https://www.ibps.in'],['दूसरी नौकरियाँ (NCS)',10,'https://www.ncs.gov.in']];
+
+const T={
+'फोटो/साइन साइज़':()=>{$('v').innerHTML=file('image/*')+sel('m',['फोटो (किनारे कटेंगे)','साइन (पूरा दिखेगा)'])+inp('w','चौड़ाई px','number','value=200')+inp('ht','ऊँचाई px','number','value=230')+inp('kb','अधिकतम KB','number','value=50')+btn('go','बनाएँ')+'<div id="o"></div>';
+$('go').onclick=async()=>{const c=fit(await bitmap(),num('w'),num('ht'),$('m').selectedIndex);let q=.95,b=await jpg(c,q);while(b.size>num('kb')*1024&&q>.1)b=await jpg(c,q-=.05);show((b.size>num('kb')*1024?'<p>इतने KB में नहीं हुआ, चौड़ाई-ऊँचाई घटाएँ</p>':'')+link(b,'form.jpg'))}},
+'पासपोर्ट फोटो':()=>{$('v').innerHTML=file('image/*')+btn('go','4×6 शीट बनाएँ')+'<div id="o"></div>';
+$('go').onclick=async()=>{const p=fit(await bitmap(),413,531),[c,x]=canvas(1800,1200);for(let i=0;i<8;i++)x.drawImage(p,30+(i%4)*443,50+(i>3)*570);show(link(await jpg(p),'passport.jpg')+link(await jpg(c),'sheet.jpg'))}},
+'डॉक्यूमेंट स्कैन':()=>{$('v').innerHTML=file('image/*','capture="environment"')+btn('go','स्कैन करें')+'<div id="o"></div>';
+$('go').onclick=async()=>{const b=await bitmap(),s=Math.min(1,1600/b.width),[c,x]=canvas(b.width*s,b.height*s);x.drawImage(b,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=(p[i]*.3+p[i+1]*.59+p[i+2]*.11-128)*1.5+150;p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);show(link(await jpg(c),'scan.jpg')+link(await imgPdf(c,595,595*c.height/c.width),'scan.pdf'))}},
+'PDF जोड़ें/छोटा':()=>{$('v').innerHTML=file('application/pdf','multiple')+btn('j','जोड़ें')+btn('s','छोटा करें')+'<div id="o"></div>';
+const run=async small=>{try{const out=await PDFLib.PDFDocument.create();show('<p>काम चल रहा है…</p>');for(const f of $('f').files){const buf=await f.arrayBuffer();if(!small){const s=await PDFLib.PDFDocument.load(buf);(await out.copyPages(s,s.getPageIndices())).forEach(p=>out.addPage(p));continue}
+pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';const s=await pdfjsLib.getDocument({data:buf}).promise;
+for(let n=1;n<=s.numPages;n++){const p=await s.getPage(n),view=p.getViewport({scale:1.4}),base=p.getViewport({scale:1}),[c,x]=canvas(view.width,view.height);await p.render({canvasContext:x,viewport:view}).promise;const j=await out.embedJpg(await(await jpg(c,.55)).arrayBuffer());out.addPage([base.width,base.height]).drawImage(j,{x:0,y:0,width:base.width,height:base.height})}}
+show(link(await pdfBlob(out),'file.pdf'))}catch{show('<p>यह PDF नहीं खुली। इंटरनेट और पासवर्ड जाँचें।</p>')}};$('j').onclick=()=>run(false);$('s').onclick=()=>run(true)},
+'बायोडाटा':()=>{const m=get('me',{});$('v').innerHTML=Object.entries(ME).map(([k,l])=>inp(k,l,k=='db'?'date':'text',`value="${esc(m[k])}"`)).join('')+btn('go','PDF बनाएँ')+'<div id="o"></div>';
+$('go').onclick=async()=>{const d={},[c,x]=canvas(1240,1754);x.fillStyle='#000';x.font='bold 60px sans-serif';x.fillText('बायोडाटा',80,130);let y=230;for(const k in ME){d[k]=val(k);x.font='bold 34px sans-serif';x.fillText(ME[k],80,y);x.font='34px sans-serif';let line='';for(const w of d[k].split(' ')){if(line&&x.measureText(line+w).width>680){x.fillText(line,480,y);y+=50;line=''}line+=w+' '}x.fillText(line,480,y);y+=90}put('me',d);show(link(await imgPdf(c),'biodata.pdf'))}},
+'रोज़ खर्च':()=>list('kh',[['kn','किस पर'],['kr','रुपये','number']],a=>`<h3>कुल ₹${a.reduce((s,r)=>s+ +r.kr,0)}</h3>`),
+'उधार खाता':()=>list('ud',[['un','किसका नाम'],['ur','रुपये (वापस मिले तो -500 जैसे लिखें)']],a=>{const t={};a.forEach(r=>t[r.un]=(t[r.un]||0)+(+r.ur||0));return Object.entries(t).map(([n,v])=>`<h3>${esc(n)}: ₹${v} बाकी</h3>`).join('')}),
+'EMI और GST':()=>{$('v').innerHTML=inp('p','लोन रकम','number')+inp('r','सालाना ब्याज %','number')+inp('n','महीने','number')+btn('e','EMI')+'<hr>'+inp('a','GST से पहले रकम','number')+inp('g','GST %','number','value=18')+btn('gs','GST')+'<h3 id="o"></h3>';
+$('e').onclick=()=>{const p=num('p'),r=num('r')/1200,n=num('n');if(n)show('EMI ₹'+(r?p*r/(1-(1+r)**-n):p/n).toFixed(2))};$('gs').onclick=()=>{const t=num('a')*num('g')/100;show(`GST ₹${t.toFixed(2)}, कुल ₹${(num('a')+t).toFixed(2)}`)}},
+'बिल बाँटें':()=>{$('v').innerHTML=inp('t','कुल बिल','number')+inp('n','कितने लोग','number')+btn('go','बाँटें')+'<h3 id="o"></h3>';$('go').onclick=()=>num('n')>0&&show(`हर एक: ₹${(num('t')/num('n')).toFixed(2)}`)},
+'रिमाइंडर':()=>list('rm',[['rt','क्या याद दिलाएँ'],['rd','कब','datetime-local']]),
+'नोट्स':()=>list('nt',[['tx','नोट लिखें']]),
+'QR कोड':()=>{$('v').innerHTML=inp('t','QR में क्या लिखें')+btn('go','QR बनाएँ')+'<hr>'+file('image/*')+btn('sc','फोटो से QR पढ़ें')+'<div id="o"></div>';
+$('go').onclick=()=>{show('');if(val('t'))new QRCode($('o'),val('t'))};$('sc').onclick=async()=>{const b=await bitmap(),s=Math.min(1,1000/b.width),[c,x]=canvas(b.width*s,b.height*s);x.drawImage(b,0,0,c.width,c.height);const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);show(r?`<p class="c">${esc(r.data)}</p>`:'<p>QR नहीं मिला, साफ़ फोटो लें</p>')}},
+'यूनिट बदलें':()=>{const U={'मीटर':['L',1],'फुट':['L',.3048],'गज':['L',.9144],'इंच':['L',.0254],'किमी':['L',1000],'वर्ग मीटर':['A',1],'वर्ग गज':['A',.836127],'वर्ग फुट':['A',.092903],'किलो':['W',1],'ग्राम':['W',.001],'क्विंटल':['W',100]},k=Object.keys(U);
+$('v').innerHTML=inp('a','मात्रा','number')+sel('x',k)+'से'+sel('y',k)+btn('go','बदलें')+'<h3 id="o"></h3>';$('go').onclick=()=>{const p=U[val('x')],q=U[val('y')];show(p[0]==q[0]?+(num('a')*p[1]/q[1]).toFixed(4)+' '+val('y'):'एक जैसी यूनिट चुनें')}},
+'उम्र गिनें':()=>{$('v').innerHTML=inp('b','जन्म तारीख','date')+inp('t','किस तारीख तक','date')+btn('go','गिनें')+'<h3 id="o"></h3>';
+$('go').onclick=()=>{if(!val('b')||!val('t')||val('b')>val('t'))return show('सही तारीख भरें');const[a,b,c]=val('b').split('-').map(Number),[x,y,z]=val('t').split('-').map(Number),n=(x-a)*12+y-b-(z<c),last=new Date(Date.UTC(a,b+n,0)).getUTCDate(),days=(Date.UTC(x,y-1,z)-Date.UTC(a,b-1+n,Math.min(c,last)))/864e5;show(`${Math.floor(n/12)} साल ${n%12} महीने ${days} दिन`)}},
+'सरकारी फॉर्म':()=>{const m=get('me',{});$('v').innerHTML='<h3>🆕 नई भर्तियाँ</h3><p>निजी साइटों से ली गई। आवेदन से पहले आधिकारिक वेबसाइट पर जाँचें।</p><div id="j" style="max-height:50vh;overflow:auto"></div><p>आपकी पढ़ाई</p>'+sel('q',['10वीं','12वीं','ग्रेजुएट'])+'<div id="o"></div><h3>ज़रूरी कागज़</h3><p>फोटो, साइन, पहचान पत्र, मार्कशीट, जाति/निवास प्रमाण पत्र (लागू हो तो)। योग्यता, उम्र और आखिरी तारीख आधिकारिक नोटिस में देखें।</p><h3>मेरी जानकारी (कॉपी करें)</h3>'+Object.keys(ME).filter(k=>m[k]).map(k=>`<button class="c" data-k="${k}">${ME[k]}: ${esc(m[k])}</button>`).join('')+'<p>जानकारी भरने के लिए पहले "बायोडाटा" खोलें।</p>';
+const draw=()=>show(F.filter(f=>f[1]<=[10,12,15][$('q').selectedIndex]).map(f=>`<a class="c" href="${f[2]}" target="_blank" rel="noopener">${f[0]}: वेबसाइट पर फॉर्म भरें</a>`).join(''));$('q').onchange=draw;draw();jobs();
+$('v').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{window.App?App.copy(m[b.dataset.k]):navigator.clipboard?.writeText(m[b.dataset.k]);alert('कॉपी हो गया')})}
+};
+function home(){$('h').textContent='All In One';$('v').innerHTML='<div id="g">'+Object.keys(T).map(n=>`<button data-n="${n}"><big>${ICON[n]}</big><br>${n}</button>`).join('')+'</div>';
+$('g').querySelectorAll('button').forEach(b=>b.onclick=()=>{const n=b.dataset.n;T[n]();$('h').innerHTML=`<button id="bk">वापस</button> ${ICON[n]} ${n}`;$('bk').onclick=home;scrollTo(0,0)})}
+home();
+setInterval(()=>{const a=get('rm',[]);let ch;a.forEach(r=>{if(!r.done&&r.rd&&new Date(r.rd)<=new Date()){r.done=1;ch=1;alert('याद दिलाना: '+r.rt)}});if(ch)put('rm',a)},30000);
+</script></body></html>
